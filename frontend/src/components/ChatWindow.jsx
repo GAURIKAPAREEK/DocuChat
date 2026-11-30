@@ -115,7 +115,15 @@ const ChatWindow = ({ documentId }) => {
 
   return (
     <div className="chat-window">
-      <div className="chat-toolbar">
+      <div
+        className="chat-toolbar"
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          padding: '12px 24px 0',
+          flexShrink: 0,
+        }}
+      >
         <button
           type="button"
           className="new-chat-btn"
@@ -127,17 +135,6 @@ const ChatWindow = ({ documentId }) => {
       </div>
 
       <div className="messages-area">
-        {messages.length === 0 && !loading && (
-          <div className="empty-chat-state">
-            <p className="empty-title">Ready when you are</p>
-            <p className="empty-subtitle">
-              {documentId
-                ? 'Your document is ready. Ask any question below!'
-                : 'Upload a PDF above or ask a question about your indexed documents.'}
-            </p>
-          </div>
-        )}
-
         {messages.map((msg, i) => (
           <div key={i} className={`message ${msg.role}`}>
             <p>{msg.content}</p>
