@@ -16,20 +16,32 @@
   font-family: 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 
+html,
 body {
   background: var(--bg-color);
   color: var(--text-main);
   min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  overflow-x: hidden;
   display: flex;
   justify-content: center;
   align-items: center;
   background-image: radial-gradient(circle at top right, #1e1b4b, #0f172a);
 }
 
+#root {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
 .app-container {
-  width: 90%;
-  max-width: 1000px;
-  height: 85vh;
+  width: 92%;
+  max-width: 1040px;
+  height: 88vh;
+  height: 88dvh;
   display: flex;
   flex-direction: column;
   background: var(--panel-bg);
@@ -42,16 +54,19 @@ body {
 }
 
 .app-header {
-  padding: 20px 30px;
+  padding: 18px 28px;
   border-bottom: 1px solid var(--border);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   background: rgba(15, 23, 42, 0.5);
+  flex-shrink: 0;
 }
 
 .app-header h1 {
-  font-size: 1.5rem;
+  font-size: clamp(1.15rem, 2.5vw, 1.5rem);
   font-weight: 600;
   background: linear-gradient(135deg, #60a5fa, #a78bfa);
   -webkit-background-clip: text;
@@ -63,28 +78,32 @@ body {
   color: #34d399;
   padding: 6px 12px;
   border-radius: 20px;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   border: 1px solid rgba(16, 185, 129, 0.3);
+  white-space: nowrap;
 }
 
 .upload-modal {
   display: flex;
-  gap: 15px;
+  flex-wrap: wrap;
+  gap: 10px;
   align-items: center;
 }
 
 .upload-modal input[type="file"] {
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   color: var(--text-muted);
+  max-width: 100%;
 }
 
 .upload-modal input[type="file"]::file-selector-button {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--border);
   color: var(--text-main);
-  padding: 8px 16px;
+  padding: 8px 14px;
   border-radius: 8px;
   cursor: pointer;
+  margin-right: 10px;
   transition: all 0.2s;
 }
 
@@ -96,12 +115,14 @@ button {
   background: var(--accent);
   color: white;
   border: none;
-  padding: 10px 20px;
+  padding: 10px 18px;
   border-radius: 8px;
+  font-size: 0.92rem;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
   box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+  white-space: nowrap;
 }
 
 button:hover:not(:disabled) {
@@ -117,7 +138,8 @@ button:disabled {
 
 .error {
   color: #ef4444;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
+  width: 100%;
 }
 
 .app-main {
@@ -125,35 +147,46 @@ button:disabled {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  min-height: 0;
 }
 
 .chat-window {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
 }
 
 .messages-area {
   flex: 1;
   overflow-y: auto;
-  padding: 30px;
+  padding: 24px 28px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
+  scroll-behavior: smooth;
 }
 
 .message {
   max-width: 80%;
-  padding: 16px 20px;
+  padding: 14px 18px;
   border-radius: 16px;
-  line-height: 1.5;
+  line-height: 1.55;
   animation: fadeIn 0.3s ease;
   font-size: 0.95rem;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .message.user {
@@ -177,8 +210,8 @@ button:disabled {
 }
 
 .citations {
-  margin-top: 15px;
-  padding-top: 15px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px solid var(--border);
   font-size: 0.8rem;
   color: var(--text-muted);
@@ -189,7 +222,7 @@ button:disabled {
   margin-top: 8px;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
 .citations li {
@@ -199,6 +232,8 @@ button:disabled {
   border: 1px solid var(--border);
   cursor: help;
   transition: background 0.2s;
+  max-width: 100%;
+  word-break: break-word;
 }
 
 .citations li:hover {
@@ -207,21 +242,24 @@ button:disabled {
 }
 
 .input-area {
-  padding: 20px;
+  padding: 16px 24px;
   border-top: 1px solid var(--border);
   display: flex;
-  gap: 15px;
+  gap: 12px;
+  align-items: center;
   background: rgba(15, 23, 42, 0.3);
+  flex-shrink: 0;
 }
 
 .input-area input {
   flex: 1;
+  min-width: 0;
   background: rgba(0, 0, 0, 0.2);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 14px 20px;
+  padding: 12px 16px;
   color: var(--text-main);
-  font-size: 1rem;
+  font-size: 1rem; /* Prevents iOS Safari auto-zoom on focus */
   outline: none;
   transition: border-color 0.2s;
 }
@@ -233,4 +271,97 @@ button:disabled {
 
 .input-area input::placeholder {
   color: var(--text-muted);
+}
+
+/* Tablet & Small Laptop (<= 768px) */
+@media (max-width: 768px) {
+  .app-container {
+    width: 96%;
+    height: 94vh;
+    height: 94dvh;
+    border-radius: 16px;
+  }
+
+  .app-header {
+    padding: 14px 18px;
+  }
+
+  .messages-area {
+    padding: 18px;
+  }
+
+  .message {
+    max-width: 88%;
+  }
+
+  .input-area {
+    padding: 12px 16px;
+  }
+}
+
+/* Mobile Devices (<= 480px) */
+@media (max-width: 480px) {
+  .app-container {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0;
+    border: none;
+  }
+
+  .app-header {
+    padding: 12px 14px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .app-header h1 {
+    text-align: left;
+  }
+
+  .doc-badge {
+    align-self: flex-start;
+  }
+
+  .upload-modal {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .upload-modal input[type="file"] {
+    width: 100%;
+    font-size: 0.8rem;
+  }
+
+  .upload-modal button {
+    width: 100%;
+  }
+
+  .messages-area {
+    padding: 14px 12px;
+    gap: 12px;
+  }
+
+  .message {
+    max-width: 92%;
+    padding: 12px 14px;
+    font-size: 0.9rem;
+    border-radius: 14px;
+  }
+
+  .input-area {
+    padding: 10px 12px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+
+  .input-area input {
+    padding: 10px 12px;
+    font-size: 16px;
+  }
+
+  .input-area button {
+    padding: 10px 14px;
+  }
 }
