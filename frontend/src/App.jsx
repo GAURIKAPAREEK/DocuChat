@@ -36,6 +36,16 @@ function App() {
   const [showWelcome, setShowWelcome] = useState(true);
   const [isExitingWelcome, setIsExitingWelcome] = useState(false);
 
+  // Clear old saved chat history on every page refresh (keep theme setting)
+  useState(() => {
+    const savedTheme = localStorage.getItem('docuchat-theme');
+    localStorage.clear();
+    sessionStorage.clear();
+    if (savedTheme) {
+      localStorage.setItem('docuchat-theme', savedTheme);
+    }
+  });
+
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('docuchat-theme', theme);
