@@ -1,50 +1,49 @@
-from fastapi import UploadFile
+import os
+import uuid
+
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+
 from app.db.vector_store import get_vector_store
 from app.core.config import settings
-import aiofiles
-import os
+from app.core.logger import logger
 
-async def process_and_store_pdf(file: UploadFile, document_id: str):
+
+async def process_and_store_pdf(content: bytes, filename: str, document_id: str):
     """
-    Background task to process PDFs. 
-    1. Saves file temporarily.
-    2. Loads and parses PDF.
-    3. Splits into semantically meaningful chunks with overlap.
-    4. Upserts to ChromaDB with metadata.
+    1. Bytes ko temp file mein likho (unique naam, taaki do uploads na takraayein).
+    2. PDF load karo, chunks banao.
+    3. ChromaDB mein document_id metadata ke saath store karo.
     """
-    temp_path = f"app/temp_{file.filename}"
-    
-    # Asynchronous file writing to prevent blocking the event loop
-    async with aiofiles.open(temp_path, 'wb') as out_file:
-        content = await file.read()
-        await out_file.write(content)
+    temp_path = f"app/temp_{uuid.uuid4().hex}.pdf"
 
     try:
-        # 1. Load Document
-        loader = PyPDFLoader(temp_path)
-        docs = loader.load()
+        with open(temp_path, "wb") as f:
+            f.write(content)
 
-        # 2. Add source metadata for filtering/citations later
+        docs = PyPDFLoader(temp_path).load()
+
+        # Scanned PDF check: text hi nahi mila to saaf log likho
+        if not any(d.page_content.strip() for d in docs):
+            logger.error(f"No extractable text in {filename} (scanned PDF? needs OCR)")
+            return
+
         for doc in docs:
             doc.metadata["document_id"] = document_id
-            doc.metadata["source"] = file.filename
+            doc.metadata["source"] = filename
 
-        # 3. Smart Chunking: Recursive keeps sentences/paragraphs intact
-        text_splitter = RecursiveCharacterTextSplitter(
+        splits = RecursiveCharacterTextSplitter(
             chunk_size=settings.CHUNK_SIZE,
             chunk_overlap=settings.CHUNK_OVERLAP,
             separators=["\n\n", "\n", ".", " ", ""],
-            add_start_index=True # Crucial for accurate UI citations
-        )
-        splits = text_splitter.split_documents(docs)
+            add_start_index=True,
+        ).split_documents(docs)
 
-        # 4. Store in Vector DB
-        vector_store = get_vector_store()
-        vector_store.add_documents(documents=splits)
-        
+        get_vector_store().add_documents(documents=splits)
+        logger.info(f"Ingested {filename}: {len(splits)} chunks (id={document_id})")
+
+    except Exception as e:
+        logger.error(f"Ingestion failed for {filename}: {e}", exc_info=True)
     finally:
-        # Cleanup
         if os.path.exists(temp_path):
             os.remove(temp_path)
