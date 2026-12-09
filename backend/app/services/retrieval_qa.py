@@ -102,10 +102,7 @@ def answer_query_stream(
         total_docs = 5
 
     if total_docs == 0:
-        msg = (
-            "Koi document nahi mila. Server restart ke baad purana data "
-            "chala jaata hai, isliye PDF dobara upload karein."
-        )
+        msg = "Please upload the document first."
         yield json.dumps({"type": "chunk", "content": msg}) + "\n"
         return
 
@@ -116,10 +113,7 @@ def answer_query_stream(
     if filter_doc_id:
         full_text, chunk_count = get_full_doc_context(vector_store, filter_doc_id)
         if chunk_count == 0:
-            msg = (
-                "Ye document abhi process ho raha hai ya mila nahi. "
-                "Kuch second ruko ya PDF dobara upload karo."
-            )
+            msg = "This document is still processing or could not be found. Please wait a few seconds or upload the document again."
             yield json.dumps({"type": "chunk", "content": msg}) + "\n"
             return
         if full_text:
