@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 
 const SESSION_KEY = 'docuchat_session_id';
 
@@ -7,38 +7,61 @@ const newSessionId = () =>
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-const createFreshSession = () => {
-  const id = newSessionId();
+const getSessionId = () => {
   try {
-    localStorage.setItem(SESSION_KEY, id);
+    let id = localStorage.getItem(SESSION_KEY);
+    if (!id) {
+      id = newSessionId();
+      localStorage.setItem(SESSION_KEY, id);
+    }
+    return id;
   } catch {
-    /* ignore */
+    return newSessionId();
   }
-  return id;
 };
 
-const getApiBase = () => {
-  const envUrl = import.meta.env.VITE_API_URL;
-  if (!envUrl) return 'http://localhost:8000';
-  const url = envUrl.startsWith('http') ? envUrl : `https://${envUrl}`;
-  return url.replace(/\/$/, '');
-};
+const getApiBase = () => 'https://rag-backend-t57r.onrender.com';
 
 const ChatWindow = ({ documentId }) => {
   const [query, setQuery] = useState('');
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [sessionId, setSessionId] = useState(createFreshSession);
-  const messagesEndRef = useRef(null);
+  const [sessionId, setSessionId] = useState(getSessionId);
 
+  // Page khulte hi (ya New chat ke baad) purani history MongoDB se laao
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, loading]);
+    let cancelled = false;
+    const loadHistory = async () => {
+      try {
+        const resp = await fetch(`${getApiBase()}/api/history/${sessionId}`);
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (cancelled) return;
+        setMessages(
+          (data.messages || []).map((m) => ({
+            role: m.role,
+            content: m.content,
+            citations: m.sources || [],
+          }))
+        );
+      } catch (e) {
+        console.error('History load failed', e);
+      }
+    };
+    loadHistory();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
 
   const handleNewChat = () => {
-    const id = createFreshSession();
+    const id = newSessionId();
+    try {
+      localStorage.setItem(SESSION_KEY, id);
+    } catch {
+      /* ignore */
+    }
     setMessages([]);
-    setQuery('');
     setSessionId(id);
   };
 
@@ -62,6 +85,7 @@ const ChatWindow = ({ documentId }) => {
           query: userMsg.content,
           chat_history: historyToSend,
           session_id: sessionId,
+          document_id: documentId,
         }),
       });
 
@@ -72,6 +96,7 @@ const ChatWindow = ({ documentId }) => {
       setMessages((prev) => [...prev, aiMessage]);
       setLoading(false);
 
+      // Buffer: ek JSON line do network chunks mein toot sakti hai
       let buffer = '';
 
       while (true) {
@@ -80,7 +105,7 @@ const ChatWindow = ({ documentId }) => {
 
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');
-        buffer = lines.pop();
+        buffer = lines.pop(); // aakhri adhoori line agle round ke liye
 
         for (const line of lines) {
           if (!line.trim()) continue;
@@ -97,8 +122,8 @@ const ChatWindow = ({ documentId }) => {
               newMsgs[newMsgs.length - 1] = { ...aiMessage };
               return newMsgs;
             });
-          } catch {
-            // ignore malformed chunk
+          } catch (e) {
+            // kharab line ignore
           }
         }
       }
@@ -120,16 +145,10 @@ const ChatWindow = ({ documentId }) => {
         style={{
           display: 'flex',
           justifyContent: 'flex-end',
-          padding: '12px 24px 0',
-          flexShrink: 0,
+          padding: '10px 20px 0',
         }}
       >
-        <button
-          type="button"
-          className="new-chat-btn"
-          onClick={handleNewChat}
-          disabled={loading}
-        >
+        <button onClick={handleNewChat} disabled={loading}>
           + New chat
         </button>
       </div>
@@ -152,11 +171,9 @@ const ChatWindow = ({ documentId }) => {
             )}
           </div>
         ))}
-
         {loading && (
           <div className="message assistant loading">...Thinking...</div>
         )}
-        <div ref={messagesEndRef} />
       </div>
 
       <div className="input-area">
@@ -167,7 +184,7 @@ const ChatWindow = ({ documentId }) => {
           placeholder="Ask a question about the document..."
           onKeyDown={(e) => e.key === 'Enter' && handleSend()}
         />
-        <button type="button" onClick={handleSend} disabled={loading}>
+        <button onClick={handleSend} disabled={loading}>
           Send
         </button>
       </div>
