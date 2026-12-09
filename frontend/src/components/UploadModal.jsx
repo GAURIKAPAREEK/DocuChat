@@ -1,11 +1,6 @@
 import React, { useState } from 'react';
 
-const getApiBase = () => {
-  const envUrl = import.meta.env.VITE_API_URL;
-  if (!envUrl) return 'http://localhost:8000';
-  const url = envUrl.startsWith('http') ? envUrl : `https://${envUrl}`;
-  return url.replace(/\/$/, '');
-};
+const getApiBase = () => 'https://rag-backend-t57r.onrender.com';
 
 const UploadModal = ({ onUploadSuccess }) => {
   const [file, setFile] = useState(null);
