@@ -1,66 +1,73 @@
-# Full-Stack RAG Application (FastAPI + React)
+# DocuChat: Full-Stack RAG Document Q&A (FastAPI + React)
 
-A production-ready Retrieval-Augmented Generation (RAG) system. This project allows users to upload PDF documents, process and embed their contents securely using ChromaDB, and interact with the knowledge base via a streaming, AI-powered chat interface. Conversations are stored in MongoDB Atlas, so chat history persists across page refreshes.
+DocuChat lets you upload a PDF and ask questions about it in natural language. It answers by meaning, not by keyword matching, streams the response in real time and shows page-level citations. Scanned and image-only PDF pages are handled with an OCR fallback. Conversations are stored in MongoDB Atlas, so chat history survives page refreshes.
 
-The application is built with a decoupled architecture: a blazing-fast **FastAPI backend** handling the AI orchestration, vector database and chat persistence, and a highly responsive **React (Vite) frontend** for the user interface.
+**Live demo:** _add your frontend link_ · **Backend API docs:** _add your backend link_/docs
 
+> Hosted on Render's free tier: the server sleeps when idle (first request can take 30-60 s) and uploaded documents are cleared after a restart, so re-upload your PDF if you see "Document not found".
+
+<!-- Add 2-3 screenshots here, e.g. ![DocuChat](docs/screenshot1.png) -->
 
 ## 🌟 Features
 
-* **PDF Ingestion & Processing**: Upload PDFs to break them down into semantically meaningful chunks with intelligent overlap ensuring no context is lost.
-* **Vector Search with ChromaDB**: Uses local, persistent ChromaDB to store high-dimensional embeddings for blazing fast and relevant context retrieval.
-* **Streaming AI Responses**: Real-time token streaming so users aren't waiting for the entire LLM response to generate before reading.
-* **Precise Citations**: Automatically tracks document metadata, including file names and page numbers, appending them to generated answers for accuracy and fact-checking.
-* **Persistent Chat History**: Every question and answer (with its citations) is saved in MongoDB Atlas and restored when the page is reloaded.
-* **Session-Based Conversations**: Each browser gets its own session id, and a "New chat" button starts a fresh conversation.
+* **Smart context strategy**: small and medium documents (up to ~120,000 characters) are sent to the LLM in full, so general questions like "what is this about?" or "summarize" work. Larger documents use MMR-based semantic retrieval over ChromaDB.
+* **Meaning-based search**: questions are matched with embeddings, so different wording than the document still finds the right content.
+* **OCR fallback**: pages with no text layer (images) or a corrupted font encoding are rendered and read with Tesseract OCR (PyMuPDF + pytesseract).
+* **Streaming responses**: tokens are streamed to the UI as they are generated.
+* **Citations**: file name and page numbers are tracked in chunk metadata (shown for retrieval-based answers).
+* **Follow-up questions**: the last few messages are sent with each query, so "what is written in it?" has context.
+* **Replies in the user's language**: the prompt instructs the model to answer in the language of the question.
+* **Persistent chat history**: questions and answers are saved in MongoDB Atlas and restored on reload; each browser gets a session id and "New chat" starts a fresh one.
 * **History APIs**: REST endpoints to fetch and delete the messages of a session.
-* **Decoupled Architecture**: Clean separation of concerns between backend logic and UI, making it highly scalable and easy to maintain.
-* **Render-Ready**: Includes a complete `render.yaml` Blueprint for 1-click infrastructure-as-code deployment to Render.
+* **Decoupled architecture**: FastAPI backend and React (Vite) frontend, deployable with a `render.yaml` Blueprint and a Docker image.
 
 ## 🛠️ Technology Stack
 
 **Backend**
-* [FastAPI](https://fastapi.tiangolo.com/) - High-performance Python web framework
-* [LangChain](https://python.langchain.com/) - Orchestration framework for LLMs
-* [ChromaDB](https://www.trychroma.com/) - Persistent local vector database
-* [MongoDB Atlas](https://www.mongodb.com/atlas) with [PyMongo](https://pymongo.readthedocs.io/) - Chat history storage
-* [OpenRouter](https://openrouter.ai/) - LLM routing and completions (using `gpt-4o-mini` and `text-embedding-3-small`)
+* [FastAPI](https://fastapi.tiangolo.com/): Python web framework
+* [LangChain](https://python.langchain.com/): chunking, vector store and retrieval
+* [ChromaDB](https://www.trychroma.com/): local persistent vector database
+* [PyMuPDF](https://pymupdf.readthedocs.io/) + [Tesseract OCR](https://github.com/tesseract-ocr/tesseract): text extraction with OCR fallback
+* [MongoDB Atlas](https://www.mongodb.com/atlas) with PyMongo: chat history
+* [OpenRouter](https://openrouter.ai/): LLM and embeddings (`gpt-4o-mini`, `text-embedding-3-small`)
+* Docker: backend container
 
 **Frontend**
-* [React 19](https://react.dev/) - Modern component-based UI
-* [Vite](https://vitejs.dev/) - Ultra-fast frontend build tool and dev server
+* [React 19](https://react.dev/) and [Vite](https://vitejs.dev/)
 
----
+## 🧠 How It Works
+
+1. **Upload**: the PDF is read page by page. Pages with too little text, or with garbled text, are OCR'd.
+2. **Index**: pages are split into 512-character chunks (64 overlap), embedded and stored in ChromaDB with `document_id`, page and source metadata.
+3. **Ask**: for a small document, all its chunks are rejoined in page order and sent to the LLM with the question. For a large document, the 8 most relevant and diverse chunks are retrieved with MMR.
+4. **Answer**: the response is streamed to the UI and saved to MongoDB.
 
 ## 📂 Project Structure
 
 ```text
 RAG-CHATBOT/
-├── backend/                  # FastAPI Application
-│   ├── app/                  # Application source code
+├── backend/
+│   ├── app/
 │   │   ├── api/              # Routes: chat, upload, history
-│   │   ├── core/             # Configuration & environment setup
-│   │   ├── db/               # ChromaDB vector store and MongoDB chat history
-│   │   ├── services/         # Core logic: ingestion and RAG streaming
-│   │   └── main.py           # API server entrypoint
-│   ├── .env                  # Backend credentials (git-ignored)
-│   ├── Dockerfile            # Backend container image
-│   └── requirements.txt      # Python dependencies
-│
-├── frontend/                 # React Application (Vite)
-│   ├── src/                  # Components, Hooks, API integration
-│   ├── package.json          # Node.js dependencies
-│   └── vite.config.js        # Vite configuration
-│
-└── render.yaml               # Infrastructure-as-code deployment config
+│   │   ├── core/             # Configuration and logging
+│   │   ├── db/               # ChromaDB vector store, MongoDB chat history
+│   │   ├── services/
+│   │   │   ├── pdf_text.py   # Text extraction with OCR fallback
+│   │   │   ├── ingestion.py  # Chunking and indexing
+│   │   │   └── retrieval_qa.py  # Context selection, prompt, streaming
+│   │   └── main.py
+│   ├── Dockerfile            # Installs Tesseract OCR
+│   └── requirements.txt
+├── frontend/                 # React (Vite)
+└── render.yaml
 ```
 
 ## 🔌 API Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/upload` | Upload and index a PDF |
-| POST | `/api/chat` | Ask a question (streamed response; saved to MongoDB when `session_id` is sent) |
+| POST | `/api/upload` | Upload and index a PDF (returns `document_id`) |
+| POST | `/api/chat` | Ask a question (streamed; send `document_id` and `session_id`) |
 | GET | `/api/history/{session_id}` | Get all messages of a session |
 | DELETE | `/api/history/{session_id}` | Delete all messages of a session |
 
@@ -68,79 +75,63 @@ RAG-CHATBOT/
 
 ## 🚀 Local Development Setup
 
-### 1. Backend Setup
+### 0. Install Tesseract OCR (needed for the OCR fallback)
 
-Open a terminal and navigate to the backend directory:
+* **Windows:** install from the [UB Mannheim builds](https://github.com/UB-Mannheim/tesseract/wiki) and add it to PATH
+* **macOS:** `brew install tesseract`
+* **Ubuntu/Debian:** `sudo apt-get install tesseract-ocr`
+
+### 1. Backend
+
 ```bash
 cd backend
-```
-
-Create and activate a virtual environment:
-```bash
 python -m venv venv
-# On Windows:
-.\venv\Scripts\activate
-# On Mac/Linux:
-source venv/bin/activate
-```
-
-Install dependencies:
-```bash
+# Windows: .\venv\Scripts\activate    |  Mac/Linux: source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Create a `.env` file inside the `backend/` folder and add your credentials:
+Create `backend/.env`:
 ```env
-OPENAI_API_KEY="sk-or-v1-..."  # Your OpenRouter or OpenAI API Key
-MONGODB_URI="mongodb+srv://<user>:<password>@<cluster>.mongodb.net/"  # MongoDB Atlas connection string
+OPENAI_API_KEY="sk-or-v1-..."   # OpenRouter key
+MONGODB_URI="mongodb+srv://<user>:<password>@<cluster>.mongodb.net/"
 MONGODB_DB_NAME="docuchat"
 CHUNK_SIZE=512
 CHUNK_OVERLAP=64
 ```
 
-Start the FastAPI Development Server:
+Run:
 ```bash
 uvicorn app.main:app --reload --port 8000
 ```
-*The API will be available at [http://localhost:8000](http://localhost:8000)*
-*Interactive API docs available at [http://localhost:8000/docs](http://localhost:8000/docs)*
+API: http://localhost:8000 · Docs: http://localhost:8000/docs
 
-### 2. Frontend Setup
+### 2. Frontend
 
-Open a new terminal session and navigate to the frontend directory:
 ```bash
 cd frontend
-```
-
-Install Node dependencies:
-```bash
 npm install
-```
-
-Start the Vite Development Server:
-```bash
 npm run dev
 ```
-*The UI will be available at [http://localhost:5173](http://localhost:5173)*
+UI: http://localhost:5173
+
+> **API URL:** the frontend reads the backend address from `getApiBase()` in `src/components/ChatWindow.jsx` and `UploadModal.jsx`. Point it to `http://localhost:8000` for local development.
 
 ---
 
 ## ☁️ Deployment (Render)
 
-This project features a fully configured `render.yaml` Blueprint which allows you to deploy the frontend and backend simultaneously as Infrastructure-as-code.
+1. Push the repo to GitHub and create a Render **Blueprint** from it (`render.yaml`).
+2. Provide `OPENAI_API_KEY` and `MONGODB_URI`.
+3. The backend is built from `backend/Dockerfile` (which installs Tesseract); the frontend is a Static Site.
+4. Allow Render in MongoDB Atlas **Network Access** (for example `0.0.0.0/0`).
 
-1. Push your code to a GitHub/GitLab repository.
-2. Log into the [Render Dashboard](https://dashboard.render.com/).
-3. Click **New +** and select **Blueprint**.
-4. Connect your repository. Render will automatically detect the `render.yaml` file.
-5. Provide `OPENAI_API_KEY` and `MONGODB_URI` when prompted in the environment variables step.
-6. Click **Apply**.
-7. Once the backend is live, set `VITE_API_URL` on the frontend service to the backend's public URL and redeploy the frontend (Vite bakes env variables in at build time).
+## ⚠️ Known Limitations
 
-Render will deploy a **web service** for your FastAPI backend, and a **Static Site** for your React frontend. Make sure your MongoDB Atlas **Network Access** allows connections from Render (for example `0.0.0.0/0`).
-
-> **Note:** On Render's free tier the local ChromaDB data is ephemeral, so re-upload your PDF after a restart. Chat history is stored in MongoDB Atlas and is not affected.
+* On Render's free tier, ChromaDB data is ephemeral: uploaded PDFs are lost on restart. Chat history in MongoDB is not affected. A persistent disk or a hosted vector database would fix this.
+* OCR is English-only and adds a few seconds per image page; very large scanned PDFs may exceed the free tier's memory.
+* Very large documents use top-k retrieval, so broad "summarize everything" questions may be less complete.
+* Answers are limited to what is in the document; the model is instructed not to use outside knowledge.
 
 ## 📝 License
 
-This project is open-source and available under the [MIT License](LICENSE).
+MIT License.
