@@ -1,19 +1,19 @@
 import os
 import uuid
 
-from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from app.db.vector_store import get_vector_store
 from app.core.config import settings
 from app.core.logger import logger
+from app.services.pdf_text import load_pdf_pages
 
 
 async def process_and_store_pdf(content: bytes, filename: str, document_id: str):
     """
-    1. Bytes ko temp file mein likho (unique naam, taaki do uploads na takraayein).
-    2. PDF load karo, chunks banao.
-    3. ChromaDB mein document_id metadata ke saath store karo.
+    1. Bytes ko temp file mein likho (unique naam).
+    2. Har page ka text nikalo (khali/garbled page par OCR).
+    3. Chunks banao aur ChromaDB mein document_id ke saath store karo.
     """
     temp_path = f"app/temp_{uuid.uuid4().hex}.pdf"
 
@@ -21,16 +21,11 @@ async def process_and_store_pdf(content: bytes, filename: str, document_id: str)
         with open(temp_path, "wb") as f:
             f.write(content)
 
-        docs = PyPDFLoader(temp_path).load()
+        docs = load_pdf_pages(temp_path, filename, document_id)
 
-        # Scanned PDF check: text hi nahi mila to saaf log likho
-        if not any(d.page_content.strip() for d in docs):
-            logger.error(f"No extractable text in {filename} (scanned PDF? needs OCR)")
+        if not docs:
+            logger.error(f"No text found in {filename}, even after OCR")
             return
-
-        for doc in docs:
-            doc.metadata["document_id"] = document_id
-            doc.metadata["source"] = filename
 
         splits = RecursiveCharacterTextSplitter(
             chunk_size=settings.CHUNK_SIZE,
