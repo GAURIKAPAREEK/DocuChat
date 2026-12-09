@@ -2,11 +2,7 @@
 
 DocuChat lets you upload a PDF and ask questions about it in natural language. It answers by meaning, not by keyword matching, streams the response in real time and shows page-level citations. Scanned and image-only PDF pages are handled with an OCR fallback. Conversations are stored in MongoDB Atlas, so chat history survives page refreshes.
 
-**Live demo:** _add your frontend link_ · **Backend API docs:** _add your backend link_/docs
 
-> Hosted on Render's free tier: the server sleeps when idle (first request can take 30-60 s) and uploaded documents are cleared after a restart, so re-upload your PDF if you see "Document not found".
-
-<!-- Add 2-3 screenshots here, e.g. ![DocuChat](docs/screenshot1.png) -->
 
 ## 🌟 Features
 
