@@ -1,19 +1,31 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
-// Vite me .env file: VITE_API_URL=http://localhost:8000
-const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
+// In .env (and in Vercel/Netlify Environment Variables):
+// VITE_API_URL=https://your-render-backend.onrender.com
+const API = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/+$/, "");
 
 export default function ImageChat() {
   const [provider, setProvider] = useState("openai");
   const [file, setFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
   const [question, setQuestion] = useState("Describe this image.");
   const [answer, setAnswer] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!file) {
+      setPreviewUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
   const handleSubmit = async () => {
     if (!file) {
-      setError("Pehle ek image select karo.");
+      setError("Please select an image first.");
       return;
     }
     setLoading(true);
@@ -23,18 +35,23 @@ export default function ImageChat() {
     try {
       const fd = new FormData();
       fd.append("image", file);
-      fd.append("question", question);
+      fd.append("question", question.trim() || "Describe this image.");
       fd.append("provider", provider);
 
-      const res = await fetch(`${API}/api/chat-image`, { method: "POST", body: fd });
+      const res = await fetch(`${API}/api/chat-image`, {
+        method: "POST",
+        body: fd,
+      });
+
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || "Request failed");
+        throw new Error(err.detail || `Request failed (${res.status})`);
       }
+
       const data = await res.json();
       setAnswer(data.answer);
     } catch (e) {
-      setError(e.message);
+      setError(e.message || "Failed to fetch");
     } finally {
       setLoading(false);
     }
@@ -52,12 +69,12 @@ export default function ImageChat() {
       <input
         type="file"
         accept="image/png,image/jpeg,image/webp"
-        onChange={(e) => setFile(e.target.files[0])}
+        onChange={(e) => setFile(e.target.files?.[0] || null)}
       />
 
-      {file && (
+      {previewUrl && (
         <img
-          src={URL.createObjectURL(file)}
+          src={previewUrl}
           alt="preview"
           style={{ maxWidth: "100%", maxHeight: 250, objectFit: "contain" }}
         />
