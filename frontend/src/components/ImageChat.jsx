@@ -66,7 +66,7 @@ export default function ImageChat() {
       <input
         value={question}
         onChange={(e) => setQuestion(e.target.value)}
-        placeholder="Image ke baare me kuch puchho"
+        placeholder="Ask something about the image..."
       />
 
       <button onClick={handleSubmit} disabled={loading}>
