@@ -12,7 +12,7 @@ Install:
 import os
 from langchain_openai import ChatOpenAI
 from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_anthropic import ChatAnthropic
+
 
 # Model names env se override ho sakte hain (naye models aate rehte hain)
 DEFAULT_MODELS = {
@@ -33,8 +33,7 @@ def get_llm(provider: str = "openai", temperature: float = 0.0, streaming: bool 
         return ChatOpenAI(model=model, temperature=temperature, streaming=streaming)
     if provider == "gemini":
         return ChatGoogleGenerativeAI(model=model, temperature=temperature)
-    if provider == "anthropic":
-        return ChatAnthropic(model=model, temperature=temperature, streaming=streaming)
+  
 
 
 # ---------------- FastAPI me use kaise karein ----------------
