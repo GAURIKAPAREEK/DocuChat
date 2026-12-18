@@ -1,7 +1,11 @@
+from dotenv import load_dotenv
+load_dotenv()  # NAYA: .env ki API keys (OpenAI/Gemini/Anthropic) os.environ me load karta hai
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from app.api import routes_chat, routes_upload,routes_history
+from app.api import routes_chat, routes_upload, routes_history
+from app.api import routes_multimodal  # NAYA
 from app.core.config import settings
 from app.db.mongo import init_indexes
 from app.core.logger import logger
@@ -43,11 +47,13 @@ app.add_middleware(
 app.include_router(routes_chat.router, prefix="/api", tags=["chat"])
 app.include_router(routes_upload.router, prefix="/api", tags=["upload"])
 app.include_router(routes_history.router, prefix="/api", tags=["history"])
+app.include_router(routes_multimodal.router, prefix="/api", tags=["multimodal"])  # NAYA
+
 @app.get("/")
 def read_root():
     logger.info("Health check endpoint pinged.")
     return {"message": "Welcome to the Production RAG API"}
-    
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)
