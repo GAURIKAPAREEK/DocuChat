@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import './index.css';
 import UploadModal from './components/UploadModal';
 import ChatWindow from './components/ChatWindow';
+import ImageChat from "./components/ImageChat";
 
 function DocuChatLogo({ size = 24 }) {
   return (
@@ -35,6 +36,7 @@ function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('docuchat-theme') || 'dark');
   const [showWelcome, setShowWelcome] = useState(true);
   const [isExitingWelcome, setIsExitingWelcome] = useState(false);
+  const [showImageChat, setShowImageChat] = useState(false); // NAYA
 
   // Clear old saved chat history on every page refresh (keep theme setting)
   useState(() => {
@@ -121,6 +123,18 @@ function App() {
               </span>
             )}
 
+            {/* NAYA: Image chat button */}
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={() => setShowImageChat(true)}
+              title="Ask about an image"
+              aria-label="Ask about an image"
+              style={{ fontSize: 18 }}
+            >
+              🖼️
+            </button>
+
             <button
               type="button"
               className="theme-toggle"
@@ -153,6 +167,41 @@ function App() {
           <ChatWindow documentId={documentId} />
         </main>
       </div>
+
+      {/* NAYA: Image chat popup */}
+      {showImageChat && (
+        <div
+          onClick={() => setShowImageChat(false)}
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            zIndex: 1000, padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: theme === 'dark' ? '#1e1b2e' : '#ffffff',
+              color: theme === 'dark' ? '#f1f1f5' : '#1a1a1a',
+              borderRadius: 16, padding: 20, width: '100%', maxWidth: 540,
+              maxHeight: '90vh', overflowY: 'auto', position: 'relative',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setShowImageChat(false)}
+              aria-label="Close"
+              style={{
+                position: 'absolute', top: 10, right: 14, background: 'none',
+                border: 'none', color: 'inherit', fontSize: 22, cursor: 'pointer',
+              }}
+            >
+              ×
+            </button>
+            <ImageChat />
+          </div>
+        </div>
+      )}
     </>
   );
 }
