@@ -1,5 +1,5 @@
 """
-app/api/routes_multimodal.py - image + PDF page (chart/table) samajhne ka feature.
+app/api/routes_multimodal.py - Image + PDF page (chart/table) vision endpoints.
 Endpoints: POST /api/chat-image, POST /api/chat-pdf-page
 """
 import base64
@@ -22,20 +22,20 @@ SYSTEM_PROMPT = (
 
 
 def _image_block(image_bytes: bytes, mime: str) -> dict:
-    """LangChain ka standard image format - sab providers ke liye same."""
+    """Standard LangChain image format compatible across providers."""
     b64 = base64.b64encode(image_bytes).decode("utf-8")
     return {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}}
 
 
 def ask_about_images(images: list[tuple[bytes, str]], question: str, provider: str) -> str:
-    llm = get_llm(provider, streaming=False)
+    llm = get_llm(provider.strip().lower(), streaming=False)
     content = [{"type": "text", "text": question}]
     content += [_image_block(b, m) for b, m in images]
     messages = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=content)]
     return llm.invoke(messages).content
 
 
-# ---------- 1. User ek image upload kare + sawal pooche ----------
+# ---------- 1. Upload an image + ask a question ----------
 @router.post("/chat-image")
 async def chat_image(
     image: UploadFile = File(...),
@@ -48,12 +48,14 @@ async def chat_image(
     if len(data) > MAX_IMAGE_BYTES:
         raise HTTPException(400, "Image too large (max 5 MB).")
 
-    answer = ask_about_images([(data, image.content_type)], question, provider)
-    return {"answer": answer}
+    try:
+        answer = ask_about_images([(data, image.content_type)], question, provider)
+        return {"answer": answer}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"LLM Error: {str(e)}")
 
 
-# ---------- 2. PDF ke kisi page (chart / table / scanned) ko vision model se padhna ----------
-# OCR fallback se behtar: charts, tables aur layout bhi samajh aata hai.
+# ---------- 2. Read a PDF page (chart / table / scanned) with a vision model ----------
 @router.post("/chat-pdf-page")
 async def chat_pdf_page(
     pdf: UploadFile = File(...),
@@ -73,5 +75,8 @@ async def chat_pdf_page(
     pix = doc[page - 1].get_pixmap(dpi=150)  # page -> image
     png_bytes = pix.tobytes("png")
 
-    answer = ask_about_images([(png_bytes, "image/png")], question, provider)
-    return {"page": page, "answer": answer}
+    try:
+        answer = ask_about_images([(png_bytes, "image/png")], question, provider)
+        return {"page": page, "answer": answer}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"LLM Error: {str(e)}")
